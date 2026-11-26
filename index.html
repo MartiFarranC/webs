@@ -152,11 +152,13 @@
   const USER = "MartiFarranC";
   const SELF = "webs";               // aquest mateix repositori no surt a la llista
   const EXCLUDE = [SELF];            // afegeix aquí noms de repos que vulguis amagar
+  // Repos que sempre es mostren encara que l'API no hi marqui GitHub Pages (si la web dona 404, s'amaga sola)
+  const INCLUDE = ["tracker", "web"];
   // Repos amb domini propi (GitHub Pages redirigeix, però així l'enllaç és directe)
   const OVERRIDES = { SioViuWeb: "https://www.sioviu.cat/" };
-  // Llista de reserva si l'API de GitHub no respon (revisada el 13/11/2026)
-  const FALLBACK = ["ProjectBuddy", "SioViuWeb", "Todolist", "tempCat", "monopoly-trrj", "gulusinaCAT"];
-  const CACHE_KEY = "webs-cache-v2";
+  // Llista de reserva si l'API de GitHub no respon (revisada el 26/11/2026)
+  const FALLBACK = ["ProjectBuddy", "SioViuWeb", "Todolist", "tempCat", "monopoly-trrj", "gulusinaCAT", "tracker", "web"];
+  const CACHE_KEY = "webs-cache-v3";
   const CACHE_MS = 30 * 60 * 1000;   // 30 min, per no gastar el límit de l'API de GitHub
 
   const $ = id => document.getElementById(id);
@@ -197,7 +199,7 @@
       if (batch.length < 100) break;
     }
     return all
-      .filter(r => r.has_pages && !EXCLUDE.includes(r.name) && !r.archived)
+      .filter(r => (r.has_pages || INCLUDE.includes(r.name)) && !EXCLUDE.includes(r.name) && !r.archived)
       .map(r => ({ repo: r.name, name: prettyName(r.name), desc: r.description || "", url: siteUrl(r), updated: r.pushed_at }));
   }
 
