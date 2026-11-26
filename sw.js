@@ -1,5 +1,5 @@
 // Service worker: fa que la pàgina s'obri com una app i funcioni sense connexió.
-const CACHE = "webs-v3";
+const CACHE = "webs-v4";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

@@ -158,7 +158,7 @@
   const OVERRIDES = { SioViuWeb: "https://www.sioviu.cat/" };
   // Llista de reserva si l'API de GitHub no respon (revisada el 26/11/2026)
   const FALLBACK = ["ProjectBuddy", "SioViuWeb", "Todolist", "tempCat", "monopoly-trrj", "gulusinaCAT", "tracker", "web"];
-  const CACHE_KEY = "webs-cache-v3";
+  const CACHE_KEY = "webs-cache-v4";
   const CACHE_MS = 30 * 60 * 1000;   // 30 min, per no gastar el límit de l'API de GitHub
 
   const $ = id => document.getElementById(id);
@@ -264,7 +264,8 @@
 
   function render() {
     const term = q.value.trim().toLowerCase();
-    const list = sites.filter(s => !term || [s.name, s.title, s.desc, s.repo].join(" ").toLowerCase().includes(term));
+    const live = sites.filter(s => !s.dead);
+    const list = live.filter(s => !term || [s.name, s.title, s.desc, s.repo].join(" ").toLowerCase().includes(term));
     grid.innerHTML = "";
     grid.removeAttribute("aria-busy");
     for (const s of list) {
@@ -286,13 +287,13 @@
       }
       info.append(n, d, meta); a.appendChild(info); li.appendChild(a); grid.appendChild(li);
     }
-    const total = `${sites.length} ${sites.length === 1 ? "web publicada" : "webs publicades"} a GitHub Pages`;
+    const total = `${live.length} ${live.length === 1 ? "web publicada" : "webs publicades"} a GitHub Pages`;
     count.textContent = term ? `${list.length} de ${total}` : total;
 
     // Estat buit: diferenciem "cap resultat" de "encara no n'hi ha cap"
     empty.hidden = list.length > 0 || loading;
     if (!list.length && !loading) {
-      emptyText.textContent = term && sites.length
+      emptyText.textContent = term && live.length
         ? `Cap web coincideix amb «${q.value.trim()}». Prova amb una altra paraula.`
         : "Encara no hi ha cap web publicada a GitHub Pages.";
       clearBtn.hidden = !term;
@@ -304,7 +305,8 @@
   async function refresh() {
     const base = await fetchRepos();
     if (!sites.length) { sites = base; loading = false; render(); }
-    const enriched = (await Promise.all(base.map(enrich))).filter(s => !s.dead);
+    // Les webs que donen 404 es guarden marcades (no es mostren) i es tornen a comprovar a cada visita
+    const enriched = await Promise.all(base.map(enrich));
     sites = enriched; store.set(sites); loading = false; showNotice(""); render();
   }
 
@@ -313,7 +315,14 @@
     // Mostrem la còpia guardada a l'instant (encara que sigui antiga) i, si cal, l'actualitzem al darrere
     if (cached?.d?.length) { sites = cached.d; loading = false; render(); }
     else skeleton();
-    if (cached && Date.now() - cached.t < CACHE_MS) return;
+    if (cached && Date.now() - cached.t < CACHE_MS) {
+      // Còpia recent: no tornem a demanar l'API, però sí que mirem si alguna web amagada ja s'ha aixecat
+      if (sites.some(s => s.dead)) {
+        sites = await Promise.all(sites.map(s => s.dead ? enrich({ ...s, dead: false }) : s));
+        store.set(sites); render();
+      }
+      return;
+    }
     try {
       await refresh();
     } catch (e) {
@@ -326,7 +335,7 @@
       showNotice(`${why} Es mostra una llista de reserva que pot no estar completa.`);
       sites = FALLBACK.map(name => ({ repo: name, name: prettyName(name), desc: "", url: siteUrl({ name }) }));
       loading = false; render();
-      sites = (await Promise.all(sites.map(enrich))).filter(s => !s.dead);
+      sites = await Promise.all(sites.map(enrich));
       render();
     }
   }
